@@ -15,30 +15,51 @@ enum Cfg {
         return lista.first
     }
 
-    static func grupoDeProvision() -> String? {
+    static func gruposDeProvision() -> [String] {
         guard let ruta = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
               let data = FileManager.default.contents(atPath: ruta),
               let ini = data.range(of: Data("<?xml".utf8)),
-              let fin = data.range(of: Data("</plist>".utf8)) else { return nil }
+              let fin = data.range(of: Data("</plist>".utf8)) else { return [] }
         let trozo = data.subdata(in: ini.lowerBound..<fin.upperBound)
         guard let obj = try? PropertyListSerialization.propertyList(from: trozo, options: [], format: nil),
               let dic = obj as? [String: Any],
               let ent = dic["Entitlements"] as? [String: Any],
-              let lista = ent["com.apple.security.application-groups"] as? [String] else { return nil }
-        if let g = lista.first(where: { $0.hasSuffix("com.pablo.deporte") }) { return g }
-        return lista.first
+              let lista = ent["com.apple.security.application-groups"] as? [String] else { return [] }
+        return lista
     }
 
-    static let grupoCalculado: String = {
-        if let g = grupoDe(Bundle.main.infoDictionary) { return g }
-        if let g = grupoDeProvision() { return g }
+    static func candidatos() -> [String] {
+        var c: [String] = []
+        if let g = grupoDe(Bundle.main.infoDictionary) { c.append(g) }
         let padre = Bundle.main.bundleURL
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Info.plist")
-        if let d = NSDictionary(contentsOf: padre) as? [String: Any], let g = grupoDe(d) { return g }
-        return grupoPorDefecto
+        if let d = NSDictionary(contentsOf: padre) as? [String: Any], let g = grupoDe(d) { c.append(g) }
+        let prov = gruposDeProvision()
+        c.append(contentsOf: prov.filter { $0.hasSuffix("com.pablo.deporte") })
+        c.append(contentsOf: prov)
+        c.append(grupoPorDefecto)
+        var vistos = Set<String>()
+        return c.filter { vistos.insert($0).inserted }
+    }
+
+    static func tieneContenedor(_ g: String) -> Bool {
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: g) != nil
+    }
+
+    static let grupoCalculado: String = {
+        let c = candidatos()
+        if let g = c.first(where: { tieneContenedor($0) }) { return g }
+        return c.first ?? grupoPorDefecto
     }()
+
+    static var diagnostico: String {
+        let g = grupoCalculado
+        let corto = g.replacingOccurrences(of: "group.com.pablo.deporte", with: "gpd")
+        let n = defaults.data(forKey: "datos")?.count ?? 0
+        return "\(corto) c\(tieneContenedor(g) ? 1 : 0) d\(n)"
+    }
 
     static var grupoID: String {
         return grupoCalculado

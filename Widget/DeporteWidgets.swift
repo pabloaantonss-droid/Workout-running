@@ -86,6 +86,12 @@ struct ContadorWidget: Widget {
         StaticConfiguration(kind: "Contador", provider: ProveedorContador()) { entrada in
             VistaContador(e: entrada)
                 .padding(10)
+                .overlay(alignment: .bottom) {
+                    Text(Cfg.diagnostico)
+                        .font(.system(size: 6, design: .monospaced))
+                        .foregroundStyle(Color.gray)
+                        .padding(.bottom, 1)
+                }
                 .containerBackground(Color(hex: 0x2B2D31), for: .widget)
         }
         .configurationDisplayName("Entrenos")
